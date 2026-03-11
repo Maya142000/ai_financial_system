@@ -38,7 +38,8 @@ export const loadFaissFromDB = async () => {
         console.log("...doc.embedding.length...", doc.embedding.length);
         
         // index.add(vector);
-        index.add(Array.from(doc.embedding));
+        index.add([vector]);
+        // index.add(Array.from(doc.embedding));
 
         const position = index.ntotal() - 1;
 

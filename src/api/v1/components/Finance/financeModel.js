@@ -22,3 +22,4 @@ const financeDocumentSchema = new mongoose.Schema({
 },{ timestamps:true })
 
 export const financeDocumentModel = mongoose.model("financeDocuments", financeDocumentSchema);
+

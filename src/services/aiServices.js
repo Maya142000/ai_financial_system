@@ -6,15 +6,42 @@ const client = new OpenAI({
 export const generateMongoQuery = async (schema, question) => {
 
     const prompt = `
-        You are a MongoDB expert.
-        Database Schema: ${schema}
-        User Question: ${question}
-        Return JSON like this:
-            {
-                "collection": "collectionName",
-                "pipeline": [MongoDB aggregation pipeline]
-            }
-        Return only JSON.`
+        You are a MongoDB aggregation expert.
+
+        IMPORTANT SECURITY RULES:
+        - NEVER generate dropDatabase
+        - NEVER generate drop
+        - NEVER generate deleteMany without filter
+        - NEVER generate remove
+        - NEVER generate updateMany
+        - NEVER generate createCollection
+        - NEVER generate any write operation
+
+        You are ONLY allowed to generate READ-ONLY aggregation pipelines.
+
+        Allowed commands:
+        - $match
+        - $group
+        - $project
+        - $lookup
+        - $sort
+        - $limit
+        - $count
+
+        Database Schema:
+        ${schema}
+
+        User Question:
+        ${question}
+
+        Return JSON format only:
+
+        {
+         "collection": "collectionName",
+         "pipeline": []
+        }
+
+        Return ONLY JSON.`
 
     const completion = await client.chat.completions.create({
         model: "gpt-4o-mini",

@@ -1,79 +1,103 @@
-import fs from "fs-extra"
+import fs from "fs-extra";
 import mongoose from "mongoose";
 import OpenAI from "openai";
 const openai = new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY
+    apiKey: process.env.OPENAI_API_KEY,
 });
 import { financeDocumentModel } from "./financeModel.js";
 import { createEmbedding } from "../../../../services/embedding.js";
-import { addToFAISS, searchFAISS, index, documentMap, } from "../../../../services/faiss.js";
+import {
+    addToFAISS,
+    searchFAISS,
+    index,
+    documentMap,
+} from "../../../../services/faiss.js";
 import { buildSchemaContext } from "../../../../services/schemaServices.js";
-import { generateMongoQuery, explainResult } from "../../../../services/aiServices.js";
-
-
+import {
+    generateMongoQuery,
+    explainResult,
+} from "../../../../services/aiServices.js";
+import { parseDocument } from "../../../../utils/documentParser.js";
 
 export const uploadDocument = async (req, res) => {
     try {
         const files = req.files;
 
         if (!files || files.length === 0) {
-            return res.status(400).send({ status: false, message: "No files uploaded" });
+            return res
+                .status(400)
+                .send({ status: false, message: "No files uploaded" });
         }
 
         const results = [];
 
         for (const file of files) {
-
             const text = file.buffer.toString("utf-8");
+
+            const parsedData = await parseDocument(text, file.originalname);
 
             const embedding = await createEmbedding(text);
 
             const doc = await financeDocumentModel.create({
                 filename: file.originalname,
                 content: text,
-                parsedData: { type: "salary" },
+                // parsedData:  { type: "salary" },
+                parsedData,
                 embedding,
             });
 
             const faissRes = await addToFAISS(
                 embedding,
                 doc._id.toString(),
-                doc.parsedData
+                // doc.parsedData
+                parsedData
             );
 
-            results.push(faissRes);
+            // results.push(faissRes);
+            results.push({ file: file.originalname });
         }
 
         return res.status(200).send({
             status: true,
-            message: "All documents processed → MongoDB → FAISS!",
+            message: "Documents processed successfully",
             count: results.length,
         });
-
     } catch (error) {
-        console.log("...error...",error);
-        return res.status(500).send({ status: false, message: "Internal server error...!", error: error.message });
+        console.log("...error...", error);
+        return res
+            .status(500)
+            .send({
+                status: false,
+                message: "Internal server error...!",
+                error: error.message,
+            });
     }
 };
 
-
 export const aiforFinance = async (req, res) => {
     try {
+        const { question } = req.body;
+        console.log("...question...", question);
 
-    const { question } = req.body;
-    console.log("...question...",question);
+        const matches = await searchFAISS(question, 3);
+        console.log("...matches...", matches);
 
-    const matches = await searchFAISS(question, 3);
-    console.log("...matches...",matches)
+        if (!matches.length === 0) {
+            return res
+                .status(400)
+                .send({
+                    status: false,
+                    message: "No financial documents found",
+                    sources: [],
+                });
+        }
 
-    if (!matches.length) {
-        return res.status(400).send({ status: false, message: "Please upload documents", sources: [] })
-    }
+        const context = matches
+            .map((m) => JSON.stringify(m.parsedData))
+            .join("\n\n");
 
-    const context = matches.map(m => JSON.stringify(m.parsedData)).join("\n\n");
-
-    const prompt = `
-        You are a financial assistant.
+        const prompt = `
+        You are a financial analyst.
         Financial Data: ${context}
         User Question: ${question}
         Instructions:
@@ -83,74 +107,88 @@ export const aiforFinance = async (req, res) => {
         - Be clear and concise
         `;
 
-    const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [
-            { role: "system", content: "You are an expert financial analyst." },
-            { role: "user", content: prompt }
-        ],
-        temperature: 0
-    });
+        const completion = await openai.chat.completions.create({
+            model: "gpt-4o-mini",
+            messages: [
+                {
+                    role: "system",
+                    content: "You are an expert financial analyst.",
+                },
+                { role: "user", content: prompt },
+            ],
+            temperature: 0,
+        });
 
+        // const response = await axios.post("http://localhost:11434/api/generate", {
+        //     model: "llama3",
+        //     prompt: prompt,
+        //     stream: false
+        // })
 
-    // const response = await axios.post("http://localhost:11434/api/generate", {
-    //     model: "llama3",
-    //     prompt: prompt,
-    //     stream: false
-    // })
+        const answer = completion.choices[0].message.content;
 
-    const answer = completion.choices[0].message.content;
-
-    return res.status(200).send({ answer, sources: matches });
-
+        return res.status(200).send({ answer, sources: matches });
     } catch (error) {
-        console.log("...error...",error);
-        return res.status(500).send({ status: false, message: "AI analysis failed", error: error.message });
-
+        console.log("...error...", error);
+        return res
+            .status(500)
+            .send({
+                status: false,
+                message: "AI analysis failed",
+                error: error.message,
+            });
     }
 };
-
 
 export const faissStatus = async (req, res) => {
     const status = {
         ntotal: index ? index.ntotal() : 0,
         documents: documentMap ? documentMap.size : 0,
-        ready: index && index.ntotal() > 0
+        ready: index && index.ntotal() > 0,
     };
     res.json(status);
-} 
-
+};
 
 export const askDatabase = async (req, res) => {
-
     try {
+        const { question } = req.body;
 
-        const { question } = req.body
+        console.log("Question:", question);
 
-        console.log("Question:", question)
+        const schema = await buildSchemaContext();
 
-        const schema = await buildSchemaContext()
+        const aiQueryText = await generateMongoQuery(schema, question);
+        console.log("...aiQueryText...", aiQueryText);
 
-        const aiQueryText = await generateMongoQuery(schema, question)
-        console.log("...aiQueryText...",aiQueryText)
+        let clean = aiQueryText
+            .replace(/```json/g, "")
+            .replace(/```/g, "")
+            .trim();
 
-        let clean = aiQueryText.replace(/```json/g, "").replace(/```/g, "").trim()
+        const aiQuery = JSON.parse(clean);
 
-        const aiQuery = JSON.parse(clean)
+        const validation = validateMongoQuery(aiQuery);
+        if (!validation.safe) {
+            await aiQueryRequestModel.create({
+                userId,
+                question,
+                aiQuery,
+                status: "pending",
+            });
+
+            return res.send({ status: false, message: "Dangerous query detected. Sent for admin approval",});
+        }
 
         const result = await mongoose.connection.db
             .collection(aiQuery.collection)
             .aggregate(aiQuery.pipeline)
-            .toArray()
+            .toArray();
 
-        const answer = await explainResult(question, result)
+        const answer = await explainResult(question, result);
 
-        return res.status(200).send({ status: true, answer, query: aiQuery, result })
-
+        return res.status(200).send({ status: true, answer, query: aiQuery, result });
     } catch (error) {
-        console.log("...error...",error)
+        console.log("...error...", error);
         return res.status(500).send({ status: false, message: "AI query failed", error: error.message });
     }
-}
-
-
+};
