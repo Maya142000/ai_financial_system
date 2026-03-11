@@ -2,9 +2,7 @@ import OpenAI from "openai";
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
 
 export const analyzeFinancialData = async (question, docs) => {
-    const context = docs.map(d => 
-        `File: ${d.parsedData.type}\nData: ${JSON.stringify(d.parsedData)}`
-    ).join('\n\n');
+    const context = docs.map(d => `File: ${d.parsedData.type}\nData: ${JSON.stringify(d.parsedData)}`).join('\n\n');
 
     const response = await openai.chat.completions.create({
         model: 'gpt-4o-mini',

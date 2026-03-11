@@ -29,9 +29,9 @@ export const addToFAISS = async (embedding, docId, parsedData) => {
 export const loadFaissFromDB = async () => {
     console.log("Loading FAISS from MongoDB...");
 
-    const docs = await financeDocumentModel.find({
-        embedding: { $exists: true, $ne: [] },
-    });
+        const docs = await financeDocumentModel.find({
+            embedding: { $exists: true, $ne: [] },
+        });
 
     for (const doc of docs) {
         const vector = Float32Array.from(doc.embedding);

@@ -20,54 +20,54 @@ export const createEmbedding = async (text) => {
 }
 
 
-export const createDocumentEmbedding = async (content) => {
-    const chunks = chunkText(content, 3000); // 3000 chars per chunk
+// export const createDocumentEmbedding = async (content) => {
+//     const chunks = chunkText(content, 3000); // 3000 chars per chunk
     
-    const embeddings = [];
-    for (const chunk of chunks) {
-        const embedding = await createEmbedding(chunk);
-        embeddings.push(embedding);
-    }
+//     const embeddings = [];
+//     for (const chunk of chunks) {
+//         const embedding = await createEmbedding(chunk);
+//         embeddings.push(embedding);
+//     }
     
-    // Average embeddings for document representation
-    return averageEmbeddings(embeddings);
-}
+//     // Average embeddings for document representation
+//     return averageEmbeddings(embeddings);
+// }
 
 
-function chunkText(text, maxLength) {
-    const chunks = [];
-    let start = 0;
+// function chunkText(text, maxLength) {
+//     const chunks = [];
+//     let start = 0;
     
-    while (start < text.length) {
-        let end = start + maxLength;
-        if (end >= text.length) {
-            chunks.push(text.substring(start));
-            break;
-        }
+//     while (start < text.length) {
+//         let end = start + maxLength;
+//         if (end >= text.length) {
+//             chunks.push(text.substring(start));
+//             break;
+//         }
 
-        // Find sentence boundary
-        let lastSpace = text.lastIndexOf('.', end);
-        if (lastSpace === -1) lastSpace = end;
+//         // Find sentence boundary
+//         let lastSpace = text.lastIndexOf('.', end);
+//         if (lastSpace === -1) lastSpace = end;
 
-        chunks.push(text.substring(start, lastSpace + 1));
-        start = lastSpace + 1;
-    }
+//         chunks.push(text.substring(start, lastSpace + 1));
+//         start = lastSpace + 1;
+//     }
 
-    return chunks;
-}
+//     return chunks;
+// }
 
 
-function averageEmbeddings(embeddings) {
-    if (embeddings.length === 0) return [];
+// function averageEmbeddings(embeddings) {
+//     if (embeddings.length === 0) return [];
     
-    const dim = embeddings[0].length;
-    const avg = new Array(dim).fill(0);
+//     const dim = embeddings[0].length;
+//     const avg = new Array(dim).fill(0);
     
-    for (const emb of embeddings) {
-        for (let i = 0; i < dim; i++) {
-            avg[i] += emb[i] / embeddings.length;
-        }
-    }
+//     for (const emb of embeddings) {
+//         for (let i = 0; i < dim; i++) {
+//             avg[i] += emb[i] / embeddings.length;
+//         }
+//     }
 
-    return avg;
-}
+//     return avg;
+// }

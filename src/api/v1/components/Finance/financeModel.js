@@ -1,25 +1,26 @@
-import mongoose, {Schema} from "mongoose";
+import mongoose from "mongoose"
 
-const financeDocumentSchema = new mongoose.Schema({
-    // filename:{
-    //     type: String,
-    // },
-    // content:{
-    //     type: String,
-    // },
-    // parsedData:{},
-    // embedding:[],
-    // vectorId:{
-    //     type: String
-    // },
-    filename: String,
-    content: String,
-    parsedData: Object,
-    embedding: {
-        type: [Number],
-        default: [],
+const financeSchema = new mongoose.Schema({
+    fileName: {
+        type: String,
+        required: true
     },
-},{ timestamps:true })
+    documentType: {
+        type: String
+    },
+    parsedData: {
+        type: Object
+    },
+    embeddingVector: {
+        type: [Number]
+    },
+    uploadedBy: {
+        type: String
+    },
+    createdAt: {
+        type: Date,
+        default: Date.now
+    }
+})
 
-export const financeDocumentModel = mongoose.model("financeDocuments", financeDocumentSchema);
-
+export const financeDocumentModel = mongoose.model("FinanceDocument", financeSchema)

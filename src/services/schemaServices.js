@@ -20,27 +20,3 @@ export const buildSchemaContext = async () => {
     return schemaText;
 };
 
-const dangerous = [
-    "drop",
-    "delete",
-    "update",
-    "insert",
-    "remove",
-    "createCollection",
-];
-
-export const validateMongoQuery = (query) => {
-    const text = JSON.stringify(query).toLowerCase();
-
-    for (const word of dangerous) {
-        if (text.includes(word)) {
-            return {
-                safe: false,
-            };
-        }
-    }
-
-    return {
-        safe: true,
-    };
-};
